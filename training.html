@@ -293,7 +293,7 @@ function ex(name, type, value, opts) { return { name, type, value, color: C_EX, 
 
 const ROUTINES = [
   {
-    name: "Plecy",
+    name: "Plecy + Achilles",
     exercises: [
       prep("Rolowanie pleców"),
       ex("Rolowanie pleców", "time", 120),
@@ -301,18 +301,24 @@ const ROUTINES = [
       { loop: 2, exercises: [
         prep("Wspięcia na palce – zgięte nogi"),
         ex("Wspięcia na palce – zgięte nogi", "reps", { count: 30, repTime: 4 }),
+
+        prep("Ławka rzymska – isohold"),
+        ex("Ławka rzymska prosto – isohold", "time", 120),
         rest(45),
       ]},
 
-      { loop: 3, exercises: [
+      prep("Rozciąganie kanapowe"),
+      ex("Rozciąganie kanapowe", "time", 120),
+
+      prep("Rozciąganie nogi – taśma tylna"),
+      ex("Rozciąganie nogi – taśma tylna", "time", 120),
+
+      { loop: 2, exercises: [
         prep("Wspięcia na palce – proste nogi"),
         ex("Wspięcia na palce – proste nogi", "reps", { count: 30, repTime: 6 }),
         prep("Unoszenie palców w oparciu o ścianę"),
         ex("Unoszenie palców w oparciu o ścianę", "reps", { count: 25, repTime: 3 }),
-        rest(45),
-      ]},
-
-      { loop: 2, exercises: [
+        
         prep("Ławka rzymska isohold jedna noga"),
         ex("Ławka rzymska isohold jedna noga - pierwsza noga", "time", 60),
         change("Zmień nogę"),
@@ -320,31 +326,15 @@ const ROUTINES = [
         rest(45),
       ]},
 
-      { loop: 1, exercises: [
-        prep("Ławka rzymska bokiem"),
-        ex("Ławka rzymska bokiem - pierwsza strona", "reps", { count: 12, repTime: 6 }),
-        change("Zmień stronę"),
-        ex("Ławka rzymska bokiem - druga strona", "reps", { count: 12, repTime: 6 }),
-        rest(45),
-      ]},
-
-      { loop: 2, exercises: [
-        prep("Pompki"),
-        ex("Pompki", "reps", { count: 10, repTime: 4 }, { confirm: true }),
-        rest(45),
-      ]},
-
-      prep("Step down"),
-      ex("Step down – pierwsza noga", "reps", { count: 15, repTime: 4 }),
-      change("Zmień nogę"),
-      ex("Step down – druga noga", "reps", { count: 15, repTime: 4 }),
+      prep("Ławka rzymska prosto – skłony"),
+      ex("Ławka rzymska prosto – skłony", "reps", { count: 12, repTime: 6 }),
       rest(45),
 
-      { loop: 2, exercises: [
-        prep("Wiosłowanie na poręczach"),
-        ex("Wiosłowanie na poręczach", "reps", { count: 10, repTime: 4 }, { confirm: true }),
-        rest(45),
-      ]},
+      prep("Ławka rzymska bokiem"),
+      ex("Ławka rzymska bokiem - pierwsza strona", "reps", { count: 12, repTime: 6 }),
+      change("Zmień stronę"),
+      ex("Ławka rzymska bokiem - druga strona", "reps", { count: 12, repTime: 6 }),
+      rest(45),
 
       prep("Siad"),
       ex("Siad", "time", 120),
@@ -352,7 +342,7 @@ const ROUTINES = [
   },
 
   {
-    name: "Klatka",
+    name: "Nogi",
     exercises: [
       prep("Rolowanie pleców"),
       ex("Rolowanie pleców", "time", 120),
@@ -378,33 +368,14 @@ const ROUTINES = [
         rest(60),
       ]},
 
-      prep("Ławka rzymska – isohold + ramiona"),
-      ex("Ławka rzymska prosto – isohold + unoszenie ramion", "time", 120),
+      
+
+
+      prep("Step down"),
+      ex("Step down – pierwsza noga", "reps", { count: 15, repTime: 4 }),
+      change("Zmień nogę"),
+      ex("Step down – druga noga", "reps", { count: 15, repTime: 4 }),
       rest(45),
-
-      { loop: 2, exercises: [
-        prep("Ławka rzymska prosto – skłony"),
-        ex("Ławka rzymska prosto – skłony", "reps", { count: 12, repTime: 6 }),
-        rest(45),
-      ]},
-
-      { loop: 2, exercises: [
-        prep("Wyciskanie sztangi na ławce"),
-        ex("Wyciskanie sztangi na ławce", "reps", { count: 15, repTime: 4 }, { confirm: true }),
-        rest(90),
-      ]},
-
-      { loop: 3, exercises: [
-        prep("Zwisy"),
-        ex("Zwisy", "time", 30),
-        rest(90),
-      ]},
-
-      { loop: 1, exercises: [
-        prep("Podciąganie"),
-        ex("Podciąganie", "reps", { count: 10, repTime: 6 }, { confirm: true }),
-        rest(90),
-      ]},
 
       prep("Siad"),
       ex("Siad", "time", 120),
@@ -414,17 +385,6 @@ const ROUTINES = [
   {
     name: "Mobility",
     exercises: [
-      prep("Airbike - Rozgrzewka"),
-      ex("Airbike - Rozgrzewka", "time", 240),
-      { loop: 4, exercises: [
-        ex("Airbike - Szybko", "time", 60, { color: "#c0392b" }),
-        ex("Airbike - Wolno", "time", 60, { color: "#2980b9" }),
-      ]},
-      ex("Airbike - Cooldown", "time", 180, { color: "#27ae60" }),
-
-      // prep("Rice bucket"),
-      // ex("Rice bucket", "time", 300),
-
       { loop: 2, exercises: [
         prep("Otwieranie dłoni – pierwsza ręka"),
         ex("Otwieranie dłoni ze sztangielką – pierwsza ręka", "reps", { count: 10, repTime: 9 }),
@@ -464,12 +424,6 @@ const ROUTINES = [
 
       prep("Naleśnik siedzący"),
       ex("Naleśnik siedzący", "time", 120),
-
-      { loop: 3, exercises: [
-        prep("Zwisy"),
-        ex("Zwisy", "time", 30),
-        rest(90),
-      ]},
 
       prep("Siad"),
       ex("Siad", "time", 120),
