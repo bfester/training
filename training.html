@@ -293,48 +293,38 @@ function ex(name, type, value, opts) { return { name, type, value, color: C_EX, 
 
 const ROUTINES = [
   {
-    name: "Plecy + Achilles",
+    name: "Rehab daily",
     exercises: [
-      prep("Rolowanie pleców"),
-      ex("Rolowanie pleców", "time", 120),
 
-      { loop: 2, exercises: [
-        prep("Wspięcia na palce – zgięte nogi"),
-        ex("Wspięcia na palce – zgięte nogi", "reps", { count: 30, repTime: 4 }),
+      prep("Wspięcia na palce – zgięte nogi"),
+      ex("Wspięcia na palce – zgięte nogi", "time", 120),
 
-        prep("Ławka rzymska – isohold"),
-        ex("Ławka rzymska prosto – isohold", "time", 120),
-        rest(45),
-      ]},
+      prep("Ławka rzymska – isohold"),
+      ex("Ławka rzymska prosto – isohold", "time", 120),
+      
+      prep("Wspięcia na palce – proste nogi"),
+      ex("Wspięcia na palce – proste nogi", "time", 120),
+      prep("Unoszenie palców w oparciu o ścianę"),
+      ex("Unoszenie palców w oparciu o ścianę", "reps", { count: 25, repTime: 3 }),
 
-      prep("Rozciąganie kanapowe"),
-      ex("Rozciąganie kanapowe", "time", 120),
+      prep("Ławka rzymska isohold jedna noga"),
+      ex("Ławka rzymska isohold jedna noga - pierwsza noga", "time", 60),
+      change("Zmień nogę"),
+      ex("Ławka rzymska isohold jedna noga - druga noga", "time", 60),
 
-      prep("Rozciąganie nogi – taśma tylna"),
-      ex("Rozciąganie nogi – taśma tylna", "time", 120),
-
-      { loop: 2, exercises: [
-        prep("Wspięcia na palce – proste nogi"),
-        ex("Wspięcia na palce – proste nogi", "reps", { count: 30, repTime: 6 }),
-        prep("Unoszenie palców w oparciu o ścianę"),
-        ex("Unoszenie palców w oparciu o ścianę", "reps", { count: 25, repTime: 3 }),
-        
-        prep("Ławka rzymska isohold jedna noga"),
-        ex("Ławka rzymska isohold jedna noga - pierwsza noga", "time", 60),
-        change("Zmień nogę"),
-        ex("Ławka rzymska isohold jedna noga - druga noga", "time", 60),
-        rest(45),
-      ]},
+      prep("Wspięcia na palce – zgięte nogi"),
+      ex("Wspięcia na palce – zgięte nogi", "time", 120),
 
       prep("Ławka rzymska prosto – skłony"),
       ex("Ławka rzymska prosto – skłony", "reps", { count: 12, repTime: 6 }),
-      rest(45),
+      
+      prep("Wspięcia na palce – proste nogi"),
+      ex("Wspięcia na palce – proste nogi", "time", 120),
 
       prep("Ławka rzymska bokiem"),
       ex("Ławka rzymska bokiem - pierwsza strona", "reps", { count: 12, repTime: 6 }),
       change("Zmień stronę"),
       ex("Ławka rzymska bokiem - druga strona", "reps", { count: 12, repTime: 6 }),
-      rest(45),
 
       prep("Siad"),
       ex("Siad", "time", 120),
