@@ -197,6 +197,42 @@
     z-index: 5;
   }
 
+  /* Tempo (wznos/opad) */
+  .exercise-content.tempo {
+    padding-left: calc(clamp(28px, 8vw, 56px) + 24px);
+    padding-right: calc(clamp(28px, 8vw, 56px) + 24px);
+  }
+  .tempo-phase {
+    display: none;
+    white-space: nowrap;
+    font-size: clamp(2.5rem, 12vw, 7rem);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 2px;
+  }
+  .tempo-dots {
+    display: none;
+    gap: 18px; justify-content: center;
+    margin-top: 10px;
+  }
+  .tempo-dots span {
+    width: clamp(26px, 8vw, 48px); height: clamp(26px, 8vw, 48px);
+    border-radius: 50%; border: 4px solid #fff;
+  }
+  .tempo-dots span.on { background: #fff; }
+  .tempo-gauge {
+    display: none;
+    position: absolute; right: 14px; top: 90px; bottom: 150px;
+    width: clamp(28px, 8vw, 56px);
+    border: 3px solid rgba(255,255,255,0.85); border-radius: 14px;
+    overflow: hidden; pointer-events: none; z-index: 1;
+  }
+  .tempo-fill {
+    position: absolute; inset: 0;
+    background: #fff;
+    transform-origin: bottom; transform: scaleY(0);
+  }
+
   /* Pause overlay */
   .pause-overlay {
     display: none;
@@ -237,12 +273,15 @@
 
   <div class="exercise-content" id="exContent" onclick="handleContentTap()">
     <div class="exercise-name" id="exName"></div>
+    <div class="tempo-phase" id="tempoPhase"></div>
     <div class="exercise-main-value" id="exMain"></div>
+    <div class="tempo-dots" id="tempoDots"></div>
     <div class="exercise-sub" id="exSub"></div>
     <div class="exercise-rep-info" id="exRepInfo"></div>
     <button class="confirm-btn" id="confirmBtn" style="display:none" onclick="event.stopPropagation(); confirmExercise()">✓ OK</button>
   </div>
 
+  <div class="tempo-gauge" id="tempoGauge"><div class="tempo-fill" id="tempoFill"></div></div>
   <div class="loop-indicator" id="loopIndicator"></div>
   <div class="progress-bar" id="progressBar"></div>
 
@@ -258,6 +297,8 @@
 //    "time"   – odmierzanie czasu (sekundy). Wartość: totalSeconds
 //    "reps"   – powtórzenia z czasem na powtórzenie. Wartość: { count, repTime }
 //    "static" – wyświetla ilość, czeka na potwierdzenie. Wartość: count
+//    "tempo"  – powtórzenia z fazami (np. wznos/opad). Wartość: { count, phases: [UP(3), DOWN(3)] }
+//               faza: { label, sec, dir: "up" | "down" | "hold", color }
 //
 //  Opcje wspólne:
 //    name          – nazwa ćwiczenia
@@ -267,6 +308,7 @@
 //    beep          – true = pikanie ostatnich 3 sekund/powtórzeń (domyślnie true)
 //    color         – kolor tła ćwiczenia (domyślnie "#e67e22")
 //    tts           – tekst do przeczytania na głos (domyślnie = name)
+//    round         – etykieta rundy w rogu ekranu, np. "Runda 1/3"
 //
 //  Pętle:
 //    { loop: N, exercises: [ ... ] }  – powtarza ćwiczenia N razy
@@ -290,8 +332,24 @@ function change(name, sec) {
 }
 function rest(sec)   { return { name: "Odpoczynek", type: "time", value: sec, color: C_REST, speakNext: true }; }
 function ex(name, type, value, opts) { return { name, type, value, color: C_EX, ...opts }; }
+function round(n, total, items) { return items.map(i => ({ ...i, round: `Runda ${n}/${total}` })); }
+
+// Fazy tempa – kolor tła zmienia się z fazą, żeby było widać ją kątem oka
+const UP   = (sec) => ({ label: "▲ W GÓRĘ", sec, dir: "up",   color: "#e67e22" });
+const DOWN = (sec) => ({ label: "▼ W DÓŁ",  sec, dir: "down", color: "#8e44ad" });
+const CALF_RAISE = { count: 20, phases: [UP(3), DOWN(3)] };
 
 const ROUTINES = [
+  {
+    name: "Rehab: Achilles, kolano, biodro",
+    exercises: [["obie nogi", 120], ["pierwsza noga", 60], ["druga noga", 60]].flatMap(([legs, sec], i) => round(i + 1, 3, [
+      prep("Wspięcia na palce"),
+      ex("Wspięcia na palce", "tempo", CALF_RAISE),
+      prep(`Ławka rzymska isohold – ${legs}`),
+      ex(`Ławka rzymska isohold – ${legs}`, "time", sec),
+    ]))
+  },
+
   {
     name: "Rehab daily",
     exercises: [
@@ -496,6 +554,33 @@ function beepRepTick(isStart) {
   }
 }
 
+// Tempo: rosnący ton = w górę, opadający = w dół, płaski = trzymaj
+function chirp(f1, f2, duration, vol) {
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    const t = ctx.currentTime;
+    osc.frequency.setValueAtTime(f1, t);
+    osc.frequency.linearRampToValueAtTime(f2, t + duration / 1000);
+    gain.gain.value = vol;
+    osc.start();
+    osc.stop(t + duration / 1000);
+  } catch(e) {}
+}
+
+function beepPhase(dir) {
+  if (dir === 'up') chirp(500, 1000, 250, 0.3);
+  else if (dir === 'down') chirp(1000, 400, 250, 0.3);
+  else chirp(700, 700, 200, 0.3);
+}
+
+function beepTempoTick() {
+  beep(550, 60, 0.12);
+}
+
 // ── TTS ──
 function speak(text) {
   try {
@@ -534,6 +619,10 @@ const $loopIndicator = document.getElementById('loopIndicator');
 const $progressBar = document.getElementById('progressBar');
 const $topBar = document.querySelector('.top-bar');
 const $bottomBar = document.querySelector('.bottom-bar');
+const $tempoPhase = document.getElementById('tempoPhase');
+const $tempoDots = document.getElementById('tempoDots');
+const $tempoGauge = document.getElementById('tempoGauge');
+const $tempoFill = document.getElementById('tempoFill');
 
 // ── Auto-hide bars ──
 let barsHideTimeout = null;
@@ -565,6 +654,7 @@ function buildStartScreen() {
     const totalTime = flat.reduce((s, e) => {
       if (e.type === 'time') return s + e.value;
       if (e.type === 'reps') return s + e.value.count * e.value.repTime;
+      if (e.type === 'tempo') return s + e.value.count * tempoRepSec(e.value);
       return s + 30; // estimate for static
     }, 0);
 
@@ -613,6 +703,9 @@ function buildRoutinePreview(exercises, depth) {
         valStr = fmtTime(resolved.value);
       } else if (resolved.type === 'reps') {
         valStr = `${resolved.value.count}×${resolved.value.repTime}s`;
+      } else if (resolved.type === 'tempo') {
+        const arrows = { up: '↑', down: '↓', hold: '•' };
+        valStr = `${resolved.value.count}× ` + resolved.value.phases.map(p => `${p.sec}${arrows[p.dir]}`).join(' ');
       } else if (resolved.type === 'static') {
         valStr = `${resolved.value}×`;
       }
@@ -668,6 +761,7 @@ function runExercise() {
   $exSub.textContent = '';
   $exRepInfo.textContent = '';
   $confirmBtn.style.display = 'none';
+  hideTempoUI();
   $exContent.style.background = hexToRgba(ex.color, 0.8);
   $progressBar.style.width = `${((currentIndex) / flatExercises.length) * 100}%`;
 
@@ -675,7 +769,7 @@ function runExercise() {
   if (ex.loopInfo) {
     $loopIndicator.textContent = `Pętla ${ex.loopInfo.current}/${ex.loopInfo.total}`;
   } else {
-    $loopIndicator.textContent = '';
+    $loopIndicator.textContent = ex.round || '';
   }
 
   // TTS
@@ -692,6 +786,8 @@ function runExercise() {
     startRepsExercise(ex);
   } else if (ex.type === 'static') {
     startStaticExercise(ex);
+  } else if (ex.type === 'tempo') {
+    startTempoExercise(ex);
   }
 }
 
@@ -776,6 +872,99 @@ function updateRepsUI(ex) {
   $exSub.textContent = `Rep ${currentRep} / ${ex.value.count}`;
 }
 
+// ── TEMPO exercise ──
+// Czas liczony z performance.now(), nie z liczby ticków – bez dryfu.
+// Pasek po prawej rośnie płynnie przy wznosie i opada przy opadzie.
+let tempoElapsed = 0;
+
+function tempoRepSec(value) {
+  return value.phases.reduce((s, p) => s + p.sec, 0);
+}
+
+function hideTempoUI() {
+  $tempoPhase.style.display = 'none';
+  $tempoDots.style.display = 'none';
+  $tempoGauge.style.display = 'none';
+  $exContent.classList.remove('tempo');
+  $exContent.style.transition = '';
+}
+
+function startTempoExercise(ex) {
+  const { count, phases } = ex.value;
+  const repMs = tempoRepSec(ex.value) * 1000;
+  let lastTick = performance.now();
+  let lastKey = null;
+  let level = 0;
+  tempoElapsed = 0;
+  currentRep = 1;
+
+  $tempoPhase.style.display = 'block';
+  $tempoDots.style.display = 'flex';
+  $tempoGauge.style.display = 'block';
+  $exContent.classList.add('tempo');
+  $exContent.style.transition = 'none'; // zmiana fazy ma być natychmiastowa
+
+  function render() {
+    const repIdx = Math.floor(tempoElapsed / repMs);
+    let t = tempoElapsed - repIdx * repMs;
+    let pi = 0;
+    while (pi < phases.length - 1 && t >= phases[pi].sec * 1000) {
+      t -= phases[pi].sec * 1000;
+      pi++;
+    }
+    const ph = phases[pi];
+    const progress = Math.min(1, t / (ph.sec * 1000));
+    const secInPhase = Math.min(ph.sec - 1, Math.floor(t / 1000));
+    currentRep = repIdx + 1;
+
+    if (ph.dir === 'up') level = progress;
+    else if (ph.dir === 'down') level = 1 - progress;
+    $tempoFill.style.transform = `scaleY(${level})`;
+
+    const key = `${repIdx}:${pi}:${secInPhase}`;
+    if (key === lastKey) return;
+    lastKey = key;
+
+    $exContent.style.background = hexToRgba(ph.color, 0.85);
+    $tempoPhase.textContent = ph.label;
+    $exMain.textContent = secInPhase + 1;
+    $tempoDots.innerHTML = Array.from({ length: ph.sec }, (_, i) =>
+      `<span class="${i <= secInPhase ? 'on' : ''}"></span>`).join('');
+    $exSub.textContent = `Rep ${currentRep} / ${count}`;
+
+    if (ex.beep) {
+      if (secInPhase === 0) beepPhase(ph.dir);
+      else beepTempoTick();
+    }
+  }
+
+  render();
+  timer = setInterval(() => {
+    const now = performance.now();
+    if (!isPaused) tempoElapsed += now - lastTick;
+    lastTick = now;
+
+    if (tempoElapsed >= count * repMs) {
+      clearInterval(timer);
+      beepFinal();
+      $tempoFill.style.transform = 'scaleY(0)';
+      $tempoPhase.textContent = '';
+      $tempoDots.innerHTML = '';
+      $exContent.style.background = hexToRgba(ex.color, 0.8);
+      $exMain.textContent = '✓';
+      $exSub.textContent = `${count} powtórzeń done`;
+      if (ex.confirm) {
+        showConfirmButton();
+      } else {
+        setTimeout(() => advanceExercise(), 500);
+      }
+      return;
+    }
+
+    render();
+  }, 20);
+}
+
 // ── STATIC exercise ──
 function startStaticExercise(ex) {
   $exMain.textContent = ex.value;
@@ -836,6 +1025,7 @@ function goPrev() {
   if (ex.type === 'time' && currentTime >= ex.value) atStart = true;
   if (ex.type === 'reps' && currentRep === 1 && currentTime >= ex.value.repTime) atStart = true;
   if (ex.type === 'static' && !exerciseStartedInteraction) atStart = true;
+  if (ex.type === 'tempo' && tempoElapsed < 1000) atStart = true;
 
   if (atStart && currentIndex > 0) {
     currentIndex--;
@@ -915,6 +1105,7 @@ function finishRoutine() {
   $exSub.textContent = 'Trening zakończony';
   $exRepInfo.textContent = '';
   $confirmBtn.style.display = 'none';
+  hideTempoUI();
   $exContent.style.background = hexToRgba('#27ae60', 0.25);
   $progressBar.style.width = '100%';
   $loopIndicator.textContent = '';
