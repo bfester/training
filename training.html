@@ -81,19 +81,6 @@
     font-weight: 700;
   }
 
-  .sound-picker {
-    background: var(--bg2); border-radius: 12px;
-    padding: 14px 16px;
-  }
-  .sp-title { font-size: 0.85rem; color: #888; margin-bottom: 10px; }
-  .sp-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .sp-options button {
-    background: var(--btn); color: #fff; border: 2px solid transparent;
-    border-radius: 8px; padding: 12px 8px; font-size: 1rem;
-    font-weight: 600; cursor: pointer;
-  }
-  .sp-options button.active { border-color: var(--accent); background: var(--btn-hover); }
-
   /* ─── EXERCISE SCREEN ─── */
   #exerciseScreen {
     display: none; flex-direction: column;
@@ -273,10 +260,6 @@
 <div id="startScreen">
   <h1>🏋️ Training</h1>
   <div id="routineList"></div>
-  <div class="sound-picker">
-    <div class="sp-title">Dźwięk wspięć (stuknij, żeby posłuchać)</div>
-    <div class="sp-options" id="soundPicker"></div>
-  </div>
 </div>
 
 <!-- ════════ EXERCISE SCREEN ════════ -->
@@ -576,11 +559,9 @@ function beepRepTick(isStart) {
 }
 
 // ── Dźwięk tempa ──
-// Gra przez cały ruch (wznos/opad), pauza = cisza. Kilka wariantów do wyboru na ekranie startowym.
-// Każdy wariant dostaje progress, żeby po pauzie wznowić dźwięk od miejsca przerwania.
-const PENTA = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25]; // C4 D4 E4 G4 A4 C5
+// Miękki ton przez cały ruch: rośnie przy wznosie, opada przy opadzie, pauza = cisza.
+// progress pozwala wznowić ton po pauzie od miejsca przerwania.
 let tempoTone = null; // { out, nodes }
-let noiseBuffer = null;
 
 // Ciągły ślizg częstotliwości od f1 do f2 przez całą fazę
 function glide(ctx, out, nodes, ph, progress, { type, low, high, vol }) {
@@ -603,83 +584,6 @@ function glide(ctx, out, nodes, ph, progress, { type, low, high, vol }) {
   nodes.push(osc);
 }
 
-// Miękkie, gasnące nuty co `step` sekund – w górę gamy przy wznosie, w dół przy opadzie
-function notes(ctx, out, nodes, ph, progress, { step, vol }) {
-  const n = Math.round(ph.sec / step);
-  let scale = Array.from({ length: n }, (_, i) =>
-    PENTA[n > 1 ? Math.round(i * (PENTA.length - 1) / (n - 1)) : 0]);
-  if (ph.dir === 'down') scale = scale.reverse();
-  const elapsed = ph.sec * progress;
-  const t = ctx.currentTime;
-  scale.forEach((f, i) => {
-    const offset = i * step - elapsed;
-    if (offset < -0.02) return; // nuta już minęła (wznowienie po pauzie)
-    pluck(ctx, out, nodes, f, t + Math.max(0, offset), vol);
-  });
-}
-
-// Pojedyncza nuta w stylu marimby: sinus + cichy 4. harmoniczny, szybki atak, wybrzmiewanie
-function pluck(ctx, out, nodes, f, st, vol) {
-  const gain = ctx.createGain();
-  gain.connect(out);
-  gain.gain.setValueAtTime(0, st);
-  gain.gain.linearRampToValueAtTime(vol, st + 0.005);
-  gain.gain.exponentialRampToValueAtTime(0.001, st + 0.45);
-  [[1, 1], [4, 0.12]].forEach(([mult, amp]) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.frequency.value = f * mult;
-    g.gain.value = amp;
-    osc.connect(g);
-    g.connect(gain);
-    osc.start(st);
-    osc.stop(st + 0.5);
-    nodes.push(osc);
-  });
-}
-
-// Szum przez filtr, który się rozjaśnia przy wznosie i przygasa przy opadzie (jak oddech)
-function breath(ctx, out, nodes, ph, progress) {
-  if (!noiseBuffer) {
-    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  }
-  const [f1, f2] = ph.dir === 'up' ? [250, 2500] : [2500, 250];
-  const t = ctx.currentTime;
-  const end = t + ph.sec * (1 - progress);
-  const src = ctx.createBufferSource();
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
-  src.buffer = noiseBuffer;
-  src.loop = true;
-  filter.type = 'bandpass';
-  filter.Q.value = 1.5;
-  src.connect(filter);
-  filter.connect(gain);
-  gain.connect(out);
-  filter.frequency.setValueAtTime(f1 * Math.pow(f2 / f1, progress), t);
-  filter.frequency.exponentialRampToValueAtTime(f2, end);
-  gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(0.7, t + 0.15);
-  gain.gain.setValueAtTime(0.7, end - 0.15);
-  gain.gain.linearRampToValueAtTime(0, end);
-  src.start(t);
-  src.stop(end);
-  nodes.push(src);
-}
-
-const TEMPO_SOUNDS = {
-  soft:   { name: "1. Miękki ton", play: (c, o, n, ph, p) => glide(c, o, n, ph, p, { type: 'sine', low: 220, high: 440, vol: 0.18 }) },
-  breath: { name: "2. Oddech",     play: (c, o, n, ph, p) => breath(c, o, n, ph, p) },
-  notes:  { name: "3. Nuty",       play: (c, o, n, ph, p) => notes(c, o, n, ph, p, { step: 0.5, vol: 0.35 }) },
-  mix:    { name: "4. Ton + nuty", play: (c, o, n, ph, p) => {
-    glide(c, o, n, ph, p, { type: 'sine', low: 220, high: 440, vol: 0.07 });
-    notes(c, o, n, ph, p, { step: 1, vol: 0.3 });
-  } },
-};
-let tempoSound = TEMPO_SOUNDS[localStorage.getItem('tempoSound')] ? localStorage.getItem('tempoSound') : 'notes';
-
 function playPhaseTone(ph, progress) {
   stopTempoTone();
   if (ph.dir !== 'up' && ph.dir !== 'down') return; // pauza = cisza
@@ -689,7 +593,7 @@ function playPhaseTone(ph, progress) {
     const out = ctx.createGain();
     out.connect(ctx.destination);
     const nodes = [];
-    TEMPO_SOUNDS[tempoSound].play(ctx, out, nodes, ph, progress);
+    glide(ctx, out, nodes, ph, progress, { type: 'sine', low: 220, high: 440, vol: 0.18 });
     tempoTone = { out, nodes };
   } catch(e) {}
 }
@@ -704,36 +608,6 @@ function stopTempoTone() {
     out.gain.linearRampToValueAtTime(0, t + 0.03);
     nodes.forEach(n => { try { n.stop(t + 0.05); } catch(e) {} });
   } catch(e) {}
-}
-
-// Podgląd na ekranie startowym: jedno powtórzenie (3 s w górę, 1 s pauzy, 3 s w dół)
-let soundDemoTimer = null;
-function demoTempoSound() {
-  clearTimeout(soundDemoTimer);
-  try { getAudioCtx().resume(); } catch(e) {}
-  playPhaseTone(UP(3), 0);
-  soundDemoTimer = setTimeout(() => playPhaseTone(DOWN(3), 0), 4000);
-}
-function stopSoundDemo() {
-  clearTimeout(soundDemoTimer);
-  stopTempoTone();
-}
-
-function buildSoundPicker() {
-  const el = document.getElementById('soundPicker');
-  el.innerHTML = '';
-  Object.entries(TEMPO_SOUNDS).forEach(([key, snd]) => {
-    const b = document.createElement('button');
-    b.textContent = snd.name;
-    b.classList.toggle('active', key === tempoSound);
-    b.onclick = () => {
-      tempoSound = key;
-      localStorage.setItem('tempoSound', key);
-      buildSoundPicker();
-      demoTempoSound();
-    };
-    el.appendChild(b);
-  });
 }
 
 // ── TTS ──
@@ -876,7 +750,6 @@ function buildRoutinePreview(exercises, depth) {
 
 // ── Start routine ──
 function startRoutine(idx) {
-  stopSoundDemo();
   // Unlock audio context on user interaction
   try { getAudioCtx().resume(); } catch(e) {}
 
@@ -1345,7 +1218,6 @@ window.addEventListener('popstate', () => {
 
 // ── Init ──
 buildStartScreen();
-buildSoundPicker();
 
 // Unlock audio context on first touch
 document.addEventListener('touchstart', () => {
