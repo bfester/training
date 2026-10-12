@@ -213,6 +213,7 @@
   .tempo-dots {
     display: none;
     gap: 18px; justify-content: center;
+    min-height: clamp(26px, 8vw, 48px);
     margin-top: 10px;
   }
   .tempo-dots span {
@@ -335,9 +336,12 @@ function ex(name, type, value, opts) { return { name, type, value, color: C_EX, 
 function round(n, total, items) { return items.map(i => ({ ...i, round: `Runda ${n}/${total}` })); }
 
 // Fazy tempa – kolor tła zmienia się z fazą, żeby było widać ją kątem oka
-const UP   = (sec) => ({ label: "▲ W GÓRĘ", sec, dir: "up",   color: "#e67e22" });
-const DOWN = (sec) => ({ label: "▼ W DÓŁ",  sec, dir: "down", color: "#8e44ad" });
-const CALF_RAISE = { count: 20, phases: [UP(3), DOWN(3)] };
+// Wznos liczy 1.2.3, opad 3.2.1, pauzy są ciche i w ciemniejszym kolorze swojej pozycji
+const UP       = (sec) => ({ label: "▲ W GÓRĘ", sec, dir: "up",   color: "#e67e22" });
+const DOWN     = (sec) => ({ label: "▼ W DÓŁ",  sec, dir: "down", color: "#8e44ad" });
+const HOLD_TOP = (sec) => ({ label: "■ TRZYMAJ", sec, dir: "hold", color: "#8a3a00" });
+const HOLD_BOT = (sec) => ({ label: "■ TRZYMAJ", sec, dir: "hold", color: "#4a235a" });
+const CALF_RAISE = { count: 20, phases: [UP(3), HOLD_TOP(1), DOWN(3), HOLD_BOT(1)] };
 
 const ROUTINES = [
   {
@@ -554,31 +558,48 @@ function beepRepTick(isStart) {
   }
 }
 
-// Tempo: rosnący ton = w górę, opadający = w dół, płaski = trzymaj
-function chirp(f1, f2, duration, vol) {
+// Tempo: ciągły ton przez cały ruch – rośnie przy wznosie, opada przy opadzie.
+// progress pozwala wznowić ton w połowie fazy (po pauzie).
+const TONE_LOW = 300, TONE_HIGH = 900;
+let tempoTone = null;
+
+function playPhaseTone(ph, progress) {
+  stopTempoTone();
+  if (ph.dir !== 'up' && ph.dir !== 'down') return; // pauza = cisza
+  const [f1, f2] = ph.dir === 'up' ? [TONE_LOW, TONE_HIGH] : [TONE_HIGH, TONE_LOW];
+  const remaining = ph.sec * (1 - progress);
+  if (remaining <= 0.05) return;
   try {
     const ctx = getAudioCtx();
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
+    osc.type = 'triangle';
     osc.connect(gain);
     gain.connect(ctx.destination);
     const t = ctx.currentTime;
-    osc.frequency.setValueAtTime(f1, t);
-    osc.frequency.linearRampToValueAtTime(f2, t + duration / 1000);
-    gain.gain.value = vol;
-    osc.start();
-    osc.stop(t + duration / 1000);
+    const end = t + remaining;
+    osc.frequency.setValueAtTime(f1 * Math.pow(f2 / f1, progress), t);
+    osc.frequency.exponentialRampToValueAtTime(f2, end);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.3, t + 0.03);
+    gain.gain.setValueAtTime(0.3, end - 0.04);
+    gain.gain.linearRampToValueAtTime(0, end);
+    osc.start(t);
+    osc.stop(end);
+    tempoTone = { osc, gain };
   } catch(e) {}
 }
 
-function beepPhase(dir) {
-  if (dir === 'up') chirp(500, 1000, 250, 0.3);
-  else if (dir === 'down') chirp(1000, 400, 250, 0.3);
-  else chirp(700, 700, 200, 0.3);
-}
-
-function beepTempoTick() {
-  beep(550, 60, 0.12);
+function stopTempoTone() {
+  if (!tempoTone) return;
+  try {
+    const t = getAudioCtx().currentTime;
+    tempoTone.gain.gain.cancelScheduledValues(t);
+    tempoTone.gain.gain.setValueAtTime(tempoTone.gain.gain.value, t);
+    tempoTone.gain.gain.linearRampToValueAtTime(0, t + 0.03);
+    tempoTone.osc.stop(t + 0.04);
+  } catch(e) {}
+  tempoTone = null;
 }
 
 // ── TTS ──
@@ -882,6 +903,7 @@ function tempoRepSec(value) {
 }
 
 function hideTempoUI() {
+  stopTempoTone();
   $tempoPhase.style.display = 'none';
   $tempoDots.style.display = 'none';
   $tempoGauge.style.display = 'none';
@@ -894,6 +916,8 @@ function startTempoExercise(ex) {
   const repMs = tempoRepSec(ex.value) * 1000;
   let lastTick = performance.now();
   let lastKey = null;
+  let lastPhaseKey = null;
+  let wasPaused = isPaused;
   let level = 0;
   tempoElapsed = 0;
   currentRep = 1;
@@ -917,6 +941,18 @@ function startTempoExercise(ex) {
     const secInPhase = Math.min(ph.sec - 1, Math.floor(t / 1000));
     currentRep = repIdx + 1;
 
+    // Ton: start na początku fazy, stop przy pauzie, wznowienie od miejsca przerwania
+    const phaseKey = `${repIdx}:${pi}`;
+    if (isPaused !== wasPaused) {
+      wasPaused = isPaused;
+      if (isPaused) stopTempoTone();
+      else if (ex.beep) playPhaseTone(ph, progress);
+    }
+    if (phaseKey !== lastPhaseKey) {
+      lastPhaseKey = phaseKey;
+      if (ex.beep && !isPaused) playPhaseTone(ph, progress);
+    }
+
     if (ph.dir === 'up') level = progress;
     else if (ph.dir === 'down') level = 1 - progress;
     $tempoFill.style.transform = `scaleY(${level})`;
@@ -927,15 +963,14 @@ function startTempoExercise(ex) {
 
     $exContent.style.background = hexToRgba(ph.color, 0.85);
     $tempoPhase.textContent = ph.label;
-    $exMain.textContent = secInPhase + 1;
-    $tempoDots.innerHTML = Array.from({ length: ph.sec }, (_, i) =>
-      `<span class="${i <= secInPhase ? 'on' : ''}"></span>`).join('');
+    // Wznos: 1.2.3, opad: 3.2.1 (kropki gasną razem z paskiem), pauza: •
+    let num = null;
+    if (ph.dir === 'up') num = secInPhase + 1;
+    else if (ph.dir === 'down') num = ph.sec - secInPhase;
+    $exMain.textContent = num ?? '•';
+    $tempoDots.innerHTML = num === null ? '' : Array.from({ length: ph.sec }, (_, i) =>
+      `<span class="${i < num ? 'on' : ''}"></span>`).join('');
     $exSub.textContent = `Rep ${currentRep} / ${count}`;
-
-    if (ex.beep) {
-      if (secInPhase === 0) beepPhase(ph.dir);
-      else beepTempoTick();
-    }
   }
 
   render();
@@ -946,6 +981,7 @@ function startTempoExercise(ex) {
 
     if (tempoElapsed >= count * repMs) {
       clearInterval(timer);
+      stopTempoTone();
       beepFinal();
       $tempoFill.style.transform = 'scaleY(0)';
       $tempoPhase.textContent = '';
@@ -1085,6 +1121,7 @@ function updatePauseUI() {
 
 function exitToStart() {
   clearInterval(timer);
+  stopTempoTone();
   clearTimeout(barsHideTimeout);
   isPaused = false;
   speechSynthesis.cancel();
