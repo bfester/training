@@ -355,25 +355,35 @@ const ROUTINES = [
   },
 
   {
-    name: "Rehab 2: ławka rzymska + wiszenie",
+    name: "Rehab 2: ławka rzymska + zwisy",
     exercises: [
-      prep("Wiszenie"),
-      ex("Wiszenie", "time", 20),
+      prep("Zwisy"),
+      ex("Zwisy", "time", 30),
 
       prep("Ławka rzymska isohold – obie nogi"),
       ex("Ławka rzymska isohold – obie nogi", "time", 120),
 
-      prep("Wiszenie"),
-      ex("Wiszenie", "time", 20),
+      prep("Zwisy"),
+      ex("Zwisy", "time", 30),
 
       prep("Ławka rzymska isohold – pierwsza noga"),
       ex("Ławka rzymska isohold – pierwsza noga", "time", 60),
       change("Zmień nogę"),
       ex("Ławka rzymska isohold – druga noga", "time", 60),
 
-      prep("Wiszenie"),
-      ex("Wiszenie", "time", 20),
+      prep("Zwisy"),
+      ex("Zwisy", "time", 30),
     ]
+  },
+
+  {
+    name: "Rehab 3: wspięcia + półprzysiad w rozkroku",
+    exercises: [1, 2, 3].flatMap(i => round(i, 3, [
+      prep("Wspięcia na palce"),
+      ex("Wspięcia na palce", "tempo", CALF_RAISE),
+      prep("Półprzysiad w rozkroku"),
+      ex("Półprzysiad w rozkroku", "time", 30), // horse stance
+    ]))
   },
 
   {
